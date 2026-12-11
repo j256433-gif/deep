@@ -1,0 +1,6 @@
+{
+  "name": "DEEP DEEP DEEP",
+  "description": "Estúdio pessoal minimalista de estudos com JARVIS, fontes estilo NotebookLM, planilhas compatíveis com Google Sheets e rotinas otimizadas com Google Maps.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

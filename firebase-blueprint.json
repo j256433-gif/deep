@@ -1,0 +1,411 @@
+{
+  "entities": {
+    "StudyProfile": {
+      "title": "StudyProfile",
+      "description": "Configurações personalizáveis do perfil de estudos do usuário.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "focusGoal": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "dailyTargetMinutes": { "type": "integer" },
+        "heroAccent": { "type": "string", "enum": ["navy", "pink", "cobalt", "coral", "violet", "lime"] },
+        "homeAddress": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "studentName", "focusGoal", "dailyTargetMinutes", "heroAccent", "homeAddress", "createdAt", "updatedAt"]
+    },
+    "RoutineBlock": {
+      "title": "RoutineBlock",
+      "description": "Bloco semanal de rotina de estudos editável com endereço e modo de deslocamento.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "day": { "type": "string", "enum": ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"] },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "durationMin": { "type": "integer" },
+        "subject": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "accent": { "type": "string", "enum": ["navy", "pink", "cobalt", "coral", "violet", "lime"] },
+        "completed": { "type": "boolean" },
+        "locationName": { "type": "string", "maxLength": 150 },
+        "locationAddress": { "type": "string", "maxLength": 300 },
+        "travelMode": { "type": "string", "enum": ["driving", "walking"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "day",
+        "startTime",
+        "durationMin",
+        "subject",
+        "title",
+        "notes",
+        "accent",
+        "completed",
+        "locationName",
+        "locationAddress",
+        "travelMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudySpreadsheet": {
+      "title": "StudySpreadsheet",
+      "description": "Planilha de estudos editável compatível com Google Sheets e regras de avaliação.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 500 },
+        "accent": { "type": "string", "enum": ["navy", "pink", "cobalt", "coral", "violet", "lime"] },
+        "columns": { "type": "array" },
+        "rows": { "type": "array" },
+        "googleSheetUrl": { "type": "string", "maxLength": 500 },
+        "gradingSummary": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "description",
+        "accent",
+        "columns",
+        "rows",
+        "googleSheetUrl",
+        "gradingSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudySource": {
+      "title": "StudySource",
+      "description": "Fonte de estudo estilo NotebookLM (PDF, foto/imagem ou texto) indexada pelo JARVIS.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "type": { "type": "string", "enum": ["pdf", "image", "text"] },
+        "mimeType": { "type": "string", "maxLength": 100 },
+        "summary": { "type": "string", "maxLength": 800 },
+        "extractedContent": { "type": "string", "maxLength": 18000 },
+        "selected": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "type",
+        "mimeType",
+        "summary",
+        "extractedContent",
+        "selected",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FlashcardItem": {
+      "title": "FlashcardItem",
+      "description": "Cartão de revisão ativa editável.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 120 },
+        "front": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "back": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "hint": { "type": "string", "maxLength": 300 },
+        "accent": { "type": "string", "enum": ["navy", "pink", "cobalt", "coral", "violet", "lime"] },
+        "mastered": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "subject", "front", "back", "hint", "accent", "mastered", "createdAt", "updatedAt"]
+    },
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "Anotação de estudo editável.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "subject": { "type": "string", "maxLength": 120 },
+        "content": { "type": "string", "maxLength": 20000 },
+        "accent": { "type": "string", "enum": ["navy", "pink", "cobalt", "coral", "violet", "lime"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "subject", "content", "accent", "createdAt", "updatedAt"]
+    },
+    "JarvisChatSession": {
+      "title": "JarvisChatSession",
+      "description": "Conversa persistente estilo Gemini com o JARVIS.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "topic": { "type": "string", "maxLength": 150 },
+        "messages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "topic", "messages", "createdAt", "updatedAt"]
+    },
+    "UserInstMembership": {
+      "title": "UserInstMembership",
+      "description": "Vínculo de instituição associado ao usuário autenticado.",
+      "type": "object",
+      "properties": {
+        "institutionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "institutionName": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "role": { "type": "string", "enum": ["institution_admin", "professor", "student"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["institutionId", "institutionName", "role", "ownerId", "createdAt", "updatedAt"]
+    },
+    "InstitutionProfile": {
+      "title": "InstitutionProfile",
+      "description": "Perfil e plano de uma instituição de ensino.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "code": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "plan": { "type": "string", "enum": ["Starter", "Turma Pro", "Campus Full"] },
+        "defaultStudyFormat": { "type": "string", "enum": ["Simulados Ativos", "Flashcards & Revisão", "Resumos & Mapas", "Blocos Pomodoro"] },
+        "dailyTargetMinutes": { "type": "integer" },
+        "welcomeMessage": { "type": "string", "maxLength": 280 },
+        "studentInviteCode": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 32 },
+        "professorInviteCode": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 32 },
+        "isTestTemplate": { "type": "boolean" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "plan", "defaultStudyFormat", "dailyTargetMinutes", "welcomeMessage", "studentInviteCode", "professorInviteCode", "isTestTemplate", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "InstitutionInvite": {
+      "title": "InstitutionInvite",
+      "description": "Convite de papel específico (professor ou aluno) de uma instituição.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 32 },
+        "institutionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "institutionName": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "role": { "type": "string", "enum": ["professor", "student"] },
+        "active": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "institutionId", "institutionName", "role", "active", "createdByUid", "createdAt"]
+    },
+    "InstitutionMember": {
+      "title": "InstitutionMember",
+      "description": "Membro da instituição (coordenação, professor ou aluno) com preferências adaptáveis e privacidade.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "institutionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "role": { "type": "string", "enum": ["institution_admin", "professor", "student"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "loginId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subjectArea": { "type": "string", "maxLength": 60 },
+        "cohort": { "type": "string", "maxLength": 40 },
+        "adaptiveFormat": { "type": "string", "enum": ["Simulados Ativos", "Flashcards & Revisão", "Resumos & Mapas", "Blocos Pomodoro"] },
+        "dailyTargetMinutes": { "type": "integer" },
+        "restrictSimuladoScores": { "type": "boolean" },
+        "inviteCodeUsed": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "institutionId", "role", "name", "loginId", "subjectArea", "cohort", "adaptiveFormat", "dailyTargetMinutes", "restrictSimuladoScores", "inviteCodeUsed", "createdAt", "updatedAt"]
+    },
+    "ProposedRoutine": {
+      "title": "ProposedRoutine",
+      "description": "Rotina ou tarefa proposta por um professor para a turma ou aluno específico.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "institutionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetScope": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "day": { "type": "string", "enum": ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"] },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "durationMin": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "isTask": { "type": "boolean" },
+        "completedByUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "institutionId", "authorUid", "authorName", "targetScope", "targetLabel", "title", "subject", "day", "startTime", "durationMin", "notes", "isTask", "completedByUids", "createdAt", "updatedAt"]
+    },
+    "BankQuestion": {
+      "title": "BankQuestion",
+      "description": "Questão do banco institucional criada manualmente ou gerada pelo JARVIS.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "institutionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "difficulty": { "type": "string", "enum": ["Fácil", "Média", "Difícil"] },
+        "question": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "integer" },
+        "explanation": { "type": "string", "maxLength": 800 },
+        "generatedByJarvis": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "institutionId", "authorUid", "authorName", "subject", "topic", "difficulty", "question", "options", "correctIndex", "explanation", "generatedByJarvis", "createdAt", "updatedAt"]
+    },
+    "InstitutionalGrade": {
+      "title": "InstitutionalGrade",
+      "description": "Nota oficial lançada por professor ou resultado de simulado.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "institutionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "studentUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "score": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "institutionId", "studentUid", "studentName", "authorUid", "authorName", "title", "subject", "score", "maxScore", "notes", "createdAt", "updatedAt"]
+    },
+    "ForumPost": {
+      "title": "ForumPost",
+      "description": "Tópico do fórum aluno-professor na instituição.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "institutionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorRole": { "type": "string", "enum": ["institution_admin", "professor", "student"] },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "institutionId", "authorUid", "authorName", "authorRole", "subject", "title", "body", "createdAt", "updatedAt"]
+    },
+    "ForumReply": {
+      "title": "ForumReply",
+      "description": "Resposta em tópico do fórum aluno-professor.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "institutionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "postId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorRole": { "type": "string", "enum": ["institution_admin", "professor", "student"] },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "institutionId", "postId", "authorUid", "authorName", "authorRole", "body", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StudyProfile" },
+      "description": "Configurações pessoais do estudante (acesso exclusivo do proprietário)."
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/RoutineBlock" },
+      "description": "Blocos de rotina semanal do estudante com localização e deslocamento."
+    },
+    "/users/{userId}/spreadsheets/{sheetId}": {
+      "schema": { "$ref": "#/entities/StudySpreadsheet" },
+      "description": "Planilhas editáveis do estudante."
+    },
+    "/users/{userId}/sources/{sourceId}": {
+      "schema": { "$ref": "#/entities/StudySource" },
+      "description": "Fontes estilo NotebookLM (PDF, imagem, texto) do estudante."
+    },
+    "/users/{userId}/flashcards/{cardId}": {
+      "schema": { "$ref": "#/entities/FlashcardItem" },
+      "description": "Flashcards de estudo do estudante."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "Anotações e resumos salvos pelo estudante."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/JarvisChatSession" },
+      "description": "Conversas salvas com o JARVIS."
+    },
+    "/users/{userId}/instMemberships/{instId}": {
+      "schema": { "$ref": "#/entities/UserInstMembership" },
+      "description": "Lista de instituições vinculadas à conta do usuário."
+    },
+    "/institutions/{instId}": {
+      "schema": { "$ref": "#/entities/InstitutionProfile" },
+      "description": "Dados principais e configurações do plano institucional."
+    },
+    "/institutions/{instId}/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/InstitutionInvite" },
+      "description": "Códigos de convite para professores e alunos ingressarem na instituição."
+    },
+    "/institutions/{instId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/InstitutionMember" },
+      "description": "Perfis dos membros da instituição com papel, preferência adaptável e privacidade de simulado."
+    },
+    "/institutions/{instId}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/ProposedRoutine" },
+      "description": "Rotinas e tarefas propostas por professores da instituição."
+    },
+    "/institutions/{instId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/BankQuestion" },
+      "description": "Banco de questões institucional (manual e JARVIS)."
+    },
+    "/institutions/{instId}/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/InstitutionalGrade" },
+      "description": "Notas oficiais lançadas por professores."
+    },
+    "/institutions/{instId}/simulados/{simuladoId}": {
+      "schema": { "$ref": "#/entities/InstitutionalGrade" },
+      "description": "Notas de simulados sujeitas à configuração de privacidade do aluno."
+    },
+    "/institutions/{instId}/forumPosts/{postId}": {
+      "schema": { "$ref": "#/entities/ForumPost" },
+      "description": "Tópicos do fórum aluno-professor."
+    },
+    "/institutions/{instId}/forumPosts/{postId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/ForumReply" },
+      "description": "Respostas do fórum aluno-professor."
+    }
+  }
+}

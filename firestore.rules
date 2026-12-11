@@ -1,0 +1,797 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isUserOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isValidAccent(val) {
+      return val is string && val in ['navy', 'pink', 'cobalt', 'coral', 'violet', 'lime'];
+    }
+    function isValidWeekDay(val) {
+      return val is string && val in ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+    }
+    function isValidTravelMode(val) {
+      return val is string && val in ['driving', 'walking'];
+    }
+    function isValidSourceType(val) {
+      return val is string && val in ['pdf', 'image', 'text'];
+    }
+    function isValidInstRole(val) {
+      return val is string && val in ['institution_admin', 'professor', 'student'];
+    }
+    function isValidInstPlan(val) {
+      return val is string && val in ['Starter', 'Turma Pro', 'Campus Full'];
+    }
+    function isValidAdaptiveFormat(val) {
+      return val is string && val in ['Simulados Ativos', 'Flashcards & Revisão', 'Resumos & Mapas', 'Blocos Pomodoro'];
+    }
+    function isValidDifficulty(val) {
+      return val is string && val in ['Fácil', 'Média', 'Difícil'];
+    }
+
+    // Institutional Relational Helpers (Master Gate)
+    function isInstMember(instId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/institutions/$(instId)/members/$(request.auth.uid));
+    }
+    function instMemberRole(instId) {
+      return get(/databases/$(database)/documents/institutions/$(instId)/members/$(request.auth.uid)).data.role;
+    }
+    function isInstAdmin(instId) {
+      return isInstMember(instId) && instMemberRole(instId) == 'institution_admin';
+    }
+    function isInstStaff(instId) {
+      return isInstMember(instId) && instMemberRole(instId) in ['institution_admin', 'professor'];
+    }
+    function isInstOwnerOrAdmin(instId) {
+      return isSignedIn() && (
+        (exists(/databases/$(database)/documents/institutions/$(instId))
+          && get(/databases/$(database)/documents/institutions/$(instId)).data.ownerUid == request.auth.uid) ||
+        (existsAfter(/databases/$(database)/documents/institutions/$(instId))
+          && getAfter(/databases/$(database)/documents/institutions/$(instId)).data.ownerUid == request.auth.uid) ||
+        isInstAdmin(instId)
+      );
+    }
+
+    // Personal Entity Validators
+    function isValidStudyProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'studentName', 'focusGoal', 'dailyTargetMinutes', 'heroAccent', 'homeAddress', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'studentName', 'focusGoal', 'dailyTargetMinutes', 'heroAccent', 'homeAddress', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+        && data.focusGoal is string && data.focusGoal.size() >= 1 && data.focusGoal.size() <= 200
+        && data.dailyTargetMinutes is int && data.dailyTargetMinutes >= 15 && data.dailyTargetMinutes <= 720
+        && isValidAccent(data.heroAccent)
+        && data.homeAddress is string && data.homeAddress.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoutineBlock(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'day', 'startTime', 'durationMin', 'subject', 'title', 'notes', 'accent', 'completed', 'locationName', 'locationAddress', 'travelMode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'day', 'startTime', 'durationMin', 'subject', 'title', 'notes', 'accent', 'completed', 'locationName', 'locationAddress', 'travelMode', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && isValidWeekDay(data.day)
+        && data.startTime is string && data.startTime.size() >= 4 && data.startTime.size() <= 10
+        && data.durationMin is int && data.durationMin >= 10 && data.durationMin <= 480
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.notes is string && data.notes.size() <= 1000
+        && isValidAccent(data.accent)
+        && data.completed is bool
+        && data.locationName is string && data.locationName.size() <= 150
+        && data.locationAddress is string && data.locationAddress.size() <= 300
+        && isValidTravelMode(data.travelMode)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSpreadsheet(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'description', 'accent', 'columns', 'rows', 'googleSheetUrl', 'gradingSummary', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'description', 'accent', 'columns', 'rows', 'googleSheetUrl', 'gradingSummary', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && data.description is string && data.description.size() <= 500
+        && isValidAccent(data.accent)
+        && data.columns is list && data.columns.size() >= 1 && data.columns.size() <= 30 && data.columns[0] is map
+        && data.rows is list && data.rows.size() <= 150 && (data.rows.size() == 0 || data.rows[0] is map)
+        && data.googleSheetUrl is string && data.googleSheetUrl.size() <= 500
+        && data.gradingSummary is string && data.gradingSummary.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudySource(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'type', 'mimeType', 'summary', 'extractedContent', 'selected', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'type', 'mimeType', 'summary', 'extractedContent', 'selected', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && isValidSourceType(data.type)
+        && data.mimeType is string && data.mimeType.size() <= 100
+        && data.summary is string && data.summary.size() <= 800
+        && data.extractedContent is string && data.extractedContent.size() <= 18000
+        && data.selected is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFlashcard(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'subject', 'front', 'back', 'hint', 'accent', 'mastered', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'subject', 'front', 'back', 'hint', 'accent', 'mastered', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120
+        && data.front is string && data.front.size() >= 1 && data.front.size() <= 500
+        && data.back is string && data.back.size() >= 1 && data.back.size() <= 1200
+        && data.hint is string && data.hint.size() <= 300
+        && isValidAccent(data.accent)
+        && data.mastered is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'subject', 'content', 'accent', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'subject', 'content', 'accent', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() <= 180
+        && data.subject is string && data.subject.size() <= 120
+        && data.content is string && data.content.size() <= 20000
+        && isValidAccent(data.accent)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJarvisChat(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'topic', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'topic', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.topic is string && data.topic.size() <= 150
+        && data.messages is list && data.messages.size() <= 80 && (data.messages.size() == 0 || data.messages[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Institutional Entity Validators
+    function isValidUserInstMembership(data) {
+      return data.keys().hasAll([
+          'institutionId', 'institutionName', 'role', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'institutionId', 'institutionName', 'role', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.institutionId) && data.institutionId.size() <= 64
+        && data.institutionName is string && data.institutionName.size() >= 1 && data.institutionName.size() <= 90
+        && isValidInstRole(data.role)
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInstitution(data) {
+      return data.keys().hasAll([
+          'id', 'code', 'name', 'plan', 'defaultStudyFormat', 'dailyTargetMinutes', 'welcomeMessage', 'studentInviteCode', 'professorInviteCode', 'isTestTemplate', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'code', 'name', 'plan', 'defaultStudyFormat', 'dailyTargetMinutes', 'welcomeMessage', 'studentInviteCode', 'professorInviteCode', 'isTestTemplate', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 64
+        && isValidId(data.code) && data.code == data.id
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 90
+        && isValidInstPlan(data.plan)
+        && isValidAdaptiveFormat(data.defaultStudyFormat)
+        && data.dailyTargetMinutes is int && data.dailyTargetMinutes >= 30 && data.dailyTargetMinutes <= 720
+        && data.welcomeMessage is string && data.welcomeMessage.size() <= 280
+        && isValidId(data.studentInviteCode) && data.studentInviteCode.size() <= 32
+        && isValidId(data.professorInviteCode) && data.professorInviteCode.size() <= 32
+        && data.isTestTemplate is bool
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInstitutionInvite(data) {
+      return data.keys().hasAll([
+          'code', 'institutionId', 'institutionName', 'role', 'active', 'createdByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'institutionId', 'institutionName', 'role', 'active', 'createdByUid', 'createdAt'
+        ])
+        && isValidId(data.code) && data.code.size() <= 32
+        && isValidId(data.institutionId) && data.institutionId.size() <= 64
+        && data.institutionName is string && data.institutionName.size() >= 1 && data.institutionName.size() <= 90
+        && data.role in ['professor', 'student']
+        && data.active is bool
+        && data.createdByUid is string && data.createdByUid == request.auth.uid && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidInstMember(data) {
+      return data.keys().hasAll([
+          'uid', 'institutionId', 'role', 'name', 'loginId', 'subjectArea', 'cohort', 'adaptiveFormat', 'dailyTargetMinutes', 'restrictSimuladoScores', 'inviteCodeUsed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'institutionId', 'role', 'name', 'loginId', 'subjectArea', 'cohort', 'adaptiveFormat', 'dailyTargetMinutes', 'restrictSimuladoScores', 'inviteCodeUsed', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid) && data.uid.size() <= 128
+        && isValidId(data.institutionId) && data.institutionId.size() <= 64
+        && isValidInstRole(data.role)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.loginId is string && data.loginId.size() >= 1 && data.loginId.size() <= 80
+        && data.subjectArea is string && data.subjectArea.size() <= 60
+        && data.cohort is string && data.cohort.size() <= 40
+        && isValidAdaptiveFormat(data.adaptiveFormat)
+        && data.dailyTargetMinutes is int && data.dailyTargetMinutes >= 30 && data.dailyTargetMinutes <= 720
+        && data.restrictSimuladoScores is bool
+        && data.inviteCodeUsed is string && data.inviteCodeUsed.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProposedRoutine(data) {
+      return data.keys().hasAll([
+          'id', 'institutionId', 'authorUid', 'authorName', 'targetScope', 'targetLabel', 'title', 'subject', 'day', 'startTime', 'durationMin', 'notes', 'isTask', 'completedByUids', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'institutionId', 'authorUid', 'authorName', 'targetScope', 'targetLabel', 'title', 'subject', 'day', 'startTime', 'durationMin', 'notes', 'isTask', 'completedByUids', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.institutionId) && data.institutionId.size() <= 64
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.targetScope is string && data.targetScope.size() >= 1 && data.targetScope.size() <= 128
+        && data.targetLabel is string && data.targetLabel.size() >= 1 && data.targetLabel.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && isValidWeekDay(data.day)
+        && data.startTime is string && data.startTime.size() >= 4 && data.startTime.size() <= 10
+        && data.durationMin is int && data.durationMin >= 15 && data.durationMin <= 360
+        && data.notes is string && data.notes.size() <= 300
+        && data.isTask is bool
+        && data.completedByUids is list && data.completedByUids.size() <= 200 && (data.completedByUids.size() == 0 || data.completedByUids[0] is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBankQuestion(data) {
+      return data.keys().hasAll([
+          'id', 'institutionId', 'authorUid', 'authorName', 'subject', 'topic', 'difficulty', 'question', 'options', 'correctIndex', 'explanation', 'generatedByJarvis', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'institutionId', 'authorUid', 'authorName', 'subject', 'topic', 'difficulty', 'question', 'options', 'correctIndex', 'explanation', 'generatedByJarvis', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.institutionId) && data.institutionId.size() <= 64
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80
+        && isValidDifficulty(data.difficulty)
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 1200
+        && data.options is list && data.options.size() >= 2 && data.options.size() <= 4 && data.options[0] is string
+        && data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex <= 3
+        && data.explanation is string && data.explanation.size() <= 800
+        && data.generatedByJarvis is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInstGrade(data) {
+      return data.keys().hasAll([
+          'id', 'institutionId', 'studentUid', 'studentName', 'authorUid', 'authorName', 'title', 'subject', 'score', 'maxScore', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'institutionId', 'studentUid', 'studentName', 'authorUid', 'authorName', 'title', 'subject', 'score', 'maxScore', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.institutionId) && data.institutionId.size() <= 64
+        && data.studentUid is string && data.studentUid.size() >= 1 && data.studentUid.size() <= 128
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.score is number && data.score >= 0 && data.score <= 1000
+        && data.maxScore is number && data.maxScore >= 1 && data.maxScore <= 1000
+        && data.notes is string && data.notes.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidForumPost(data) {
+      return data.keys().hasAll([
+          'id', 'institutionId', 'authorUid', 'authorName', 'authorRole', 'subject', 'title', 'body', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'institutionId', 'authorUid', 'authorName', 'authorRole', 'subject', 'title', 'body', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.institutionId) && data.institutionId.size() <= 64
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && isValidInstRole(data.authorRole)
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidForumReply(data) {
+      return data.keys().hasAll([
+          'id', 'institutionId', 'postId', 'authorUid', 'authorName', 'authorRole', 'body', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'institutionId', 'postId', 'authorUid', 'authorName', 'authorRole', 'body', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.institutionId) && data.institutionId.size() <= 64
+        && isValidId(data.postId)
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && isValidInstRole(data.authorRole)
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // PERSONAL USER WORKSPACE RULES
+    // =========================================================================
+
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isValidId(userId) && isValidId(settingId) && isUserOwner(userId);
+      allow list: if isUserOwner(userId);
+      allow create: if isValidId(userId) && isValidId(settingId) && isUserOwner(userId)
+        && isValidStudyProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(settingId) && isUserOwner(userId)
+        && isValidStudyProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentName', 'focusGoal', 'dailyTargetMinutes', 'heroAccent', 'homeAddress', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(settingId) && isUserOwner(userId);
+    }
+
+    match /users/{userId}/routines/{routineId} {
+      allow get: if isValidId(userId) && isValidId(routineId) && isUserOwner(userId);
+      allow list: if isUserOwner(userId);
+      allow create: if isValidId(userId) && isValidId(routineId) && isUserOwner(userId)
+        && isValidRoutineBlock(incoming())
+        && incoming().id == routineId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(routineId) && isUserOwner(userId)
+        && isValidRoutineBlock(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'day', 'startTime', 'durationMin', 'subject', 'title', 'notes', 'accent', 'completed', 'locationName', 'locationAddress', 'travelMode', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(userId) && isValidId(routineId) && isUserOwner(userId);
+    }
+
+    match /users/{userId}/spreadsheets/{sheetId} {
+      allow get: if isValidId(userId) && isValidId(sheetId) && isUserOwner(userId);
+      allow list: if isUserOwner(userId);
+      allow create: if isValidId(userId) && isValidId(sheetId) && isUserOwner(userId)
+        && isValidSpreadsheet(incoming())
+        && incoming().id == sheetId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(sheetId) && isUserOwner(userId)
+        && isValidSpreadsheet(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'accent', 'columns', 'rows', 'googleSheetUrl', 'gradingSummary', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(sheetId) && isUserOwner(userId);
+    }
+
+    match /users/{userId}/sources/{sourceId} {
+      allow get: if isValidId(userId) && isValidId(sourceId) && isUserOwner(userId);
+      allow list: if isUserOwner(userId);
+      allow create: if isValidId(userId) && isValidId(sourceId) && isUserOwner(userId)
+        && isValidStudySource(incoming())
+        && incoming().id == sourceId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(sourceId) && isUserOwner(userId)
+        && isValidStudySource(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['selected', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'type', 'mimeType', 'summary', 'extractedContent', 'selected', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(userId) && isValidId(sourceId) && isUserOwner(userId);
+    }
+
+    match /users/{userId}/flashcards/{cardId} {
+      allow get: if isValidId(userId) && isValidId(cardId) && isUserOwner(userId);
+      allow list: if isUserOwner(userId);
+      allow create: if isValidId(userId) && isValidId(cardId) && isUserOwner(userId)
+        && isValidFlashcard(incoming())
+        && incoming().id == cardId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(cardId) && isUserOwner(userId)
+        && isValidFlashcard(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['mastered', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'subject', 'front', 'back', 'hint', 'accent', 'mastered', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(userId) && isValidId(cardId) && isUserOwner(userId);
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      allow get: if isValidId(userId) && isValidId(noteId) && isUserOwner(userId);
+      allow list: if isUserOwner(userId);
+      allow create: if isValidId(userId) && isValidId(noteId) && isUserOwner(userId)
+        && isValidNote(incoming())
+        && incoming().id == noteId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(noteId) && isUserOwner(userId)
+        && isValidNote(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subject', 'content', 'accent', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(noteId) && isUserOwner(userId);
+    }
+
+    match /users/{userId}/chats/{chatId} {
+      allow get: if isValidId(userId) && isValidId(chatId) && isUserOwner(userId);
+      allow list: if isUserOwner(userId);
+      allow create: if isValidId(userId) && isValidId(chatId) && isUserOwner(userId)
+        && isValidJarvisChat(incoming())
+        && incoming().id == chatId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(chatId) && isUserOwner(userId)
+        && isValidJarvisChat(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'topic', 'messages', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(chatId) && isUserOwner(userId);
+    }
+
+    match /users/{userId}/instMemberships/{instId} {
+      allow get: if isValidId(userId) && isValidId(instId) && isUserOwner(userId);
+      allow list: if isUserOwner(userId);
+      allow create: if isValidId(userId) && isValidId(instId) && isUserOwner(userId)
+        && isValidUserInstMembership(incoming())
+        && incoming().institutionId == instId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(instId) && isUserOwner(userId)
+        && isValidUserInstMembership(incoming())
+        && incoming().institutionId == existing().institutionId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'institutionName', 'role', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(instId) && isUserOwner(userId);
+    }
+
+    // =========================================================================
+    // MULTI-ACCOUNT INSTITUTIONAL PORTAL RULES
+    // =========================================================================
+
+    match /institutions/{instId} {
+      allow get: if isSignedIn() && isValidId(instId)
+        && (isInstMember(instId) || existing().ownerUid == request.auth.uid);
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(instId)
+        && isValidInstitution(incoming())
+        && incoming().id == instId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(instId) && isInstAdmin(instId)
+        && isValidInstitution(incoming())
+        && incoming().id == existing().id
+        && incoming().code == existing().code
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().isTestTemplate == existing().isTestTemplate
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'plan', 'defaultStudyFormat', 'dailyTargetMinutes', 'welcomeMessage', 'studentInviteCode', 'professorInviteCode', 'updatedAt'
+        ]);
+      allow delete: if isValidId(instId) && isInstOwnerOrAdmin(instId);
+    }
+
+    match /institutions/{instId}/invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(instId) && isValidId(inviteCode);
+      allow list: if false;
+      allow create: if isValidId(instId) && isValidId(inviteCode)
+        && isInstOwnerOrAdmin(instId)
+        && isValidInstitutionInvite(incoming())
+        && incoming().code == inviteCode
+        && incoming().institutionId == instId
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(instId) && isValidId(inviteCode)
+        && isInstOwnerOrAdmin(instId)
+        && isValidInstitutionInvite(incoming())
+        && incoming().code == existing().code
+        && incoming().institutionId == existing().institutionId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'institutionName']);
+      allow delete: if isValidId(instId) && isValidId(inviteCode) && isInstOwnerOrAdmin(instId);
+    }
+
+    match /institutions/{instId}/members/{memberUid} {
+      allow get: if isValidId(instId) && isValidId(memberUid) && isInstMember(instId);
+      allow list: if isInstMember(instId);
+      allow create: if isValidId(instId) && isValidId(memberUid) && isUserOwner(memberUid)
+        && isValidInstMember(incoming())
+        && incoming().uid == memberUid
+        && incoming().institutionId == instId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().role == 'institution_admin'
+            && getAfter(/databases/$(database)/documents/institutions/$(instId)).data.ownerUid == request.auth.uid)
+          ||
+          (incoming().role in ['professor', 'student']
+            && isValidId(incoming().inviteCodeUsed)
+            && exists(/databases/$(database)/documents/institutions/$(instId)/invites/$(incoming().inviteCodeUsed))
+            && get(/databases/$(database)/documents/institutions/$(instId)/invites/$(incoming().inviteCodeUsed)).data.active == true
+            && get(/databases/$(database)/documents/institutions/$(instId)/invites/$(incoming().inviteCodeUsed)).data.role == incoming().role)
+        );
+      allow update: if isValidId(instId) && isValidId(memberUid) && isUserOwner(memberUid)
+        && isInstMember(instId)
+        && isValidInstMember(incoming())
+        && incoming().uid == existing().uid
+        && incoming().institutionId == existing().institutionId
+        && incoming().role == existing().role
+        && incoming().inviteCodeUsed == existing().inviteCodeUsed
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'loginId', 'subjectArea', 'cohort', 'adaptiveFormat', 'dailyTargetMinutes', 'restrictSimuladoScores', 'updatedAt'
+        ]);
+      allow delete: if isValidId(instId) && isValidId(memberUid) && (isInstOwnerOrAdmin(instId) || isUserOwner(memberUid));
+    }
+
+    match /institutions/{instId}/routines/{routineId} {
+      allow get: if isValidId(instId) && isValidId(routineId) && isInstMember(instId)
+        && (isInstStaff(instId) || existing().targetScope == 'all' || existing().targetScope == request.auth.uid);
+      allow list: if isInstMember(instId)
+        && (isInstStaff(instId) || existing().targetScope == 'all' || existing().targetScope == request.auth.uid);
+      allow create: if isValidId(instId) && isValidId(routineId) && isInstStaff(instId)
+        && isValidProposedRoutine(incoming())
+        && incoming().id == routineId
+        && incoming().institutionId == instId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(instId) && isValidId(routineId) && isInstMember(instId)
+        && isValidProposedRoutine(incoming())
+        && incoming().id == existing().id
+        && incoming().institutionId == existing().institutionId
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isInstStaff(instId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'targetScope', 'targetLabel', 'title', 'subject', 'day', 'startTime', 'durationMin', 'notes', 'isTask', 'updatedAt'
+          ]))
+          ||
+          ((existing().targetScope == 'all' || existing().targetScope == request.auth.uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['completedByUids', 'updatedAt']))
+        );
+      allow delete: if isValidId(instId) && isValidId(routineId) && isInstStaff(instId);
+    }
+
+    match /institutions/{instId}/questions/{questionId} {
+      allow get: if isValidId(instId) && isValidId(questionId) && isInstMember(instId);
+      allow list: if isInstMember(instId);
+      allow create: if isValidId(instId) && isValidId(questionId) && isInstStaff(instId)
+        && isValidBankQuestion(incoming())
+        && incoming().id == questionId
+        && incoming().institutionId == instId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(instId) && isValidId(questionId) && isInstStaff(instId)
+        && isValidBankQuestion(incoming())
+        && incoming().id == existing().id
+        && incoming().institutionId == existing().institutionId
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'subject', 'topic', 'difficulty', 'question', 'options', 'correctIndex', 'explanation', 'updatedAt'
+        ]);
+      allow delete: if isValidId(instId) && isValidId(questionId) && isInstStaff(instId);
+    }
+
+    match /institutions/{instId}/grades/{gradeId} {
+      allow get: if isValidId(instId) && isValidId(gradeId) && isInstMember(instId)
+        && (isInstStaff(instId) || existing().studentUid == request.auth.uid);
+      allow list: if isInstMember(instId)
+        && (isInstStaff(instId) || existing().studentUid == request.auth.uid);
+      allow create: if isValidId(instId) && isValidId(gradeId) && isInstStaff(instId)
+        && isValidInstGrade(incoming())
+        && incoming().id == gradeId
+        && incoming().institutionId == instId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(instId) && isValidId(gradeId) && isInstStaff(instId)
+        && isValidInstGrade(incoming())
+        && incoming().id == existing().id
+        && incoming().institutionId == existing().institutionId
+        && incoming().studentUid == existing().studentUid
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'score', 'maxScore', 'notes', 'updatedAt']);
+      allow delete: if isValidId(instId) && isValidId(gradeId) && isInstStaff(instId);
+    }
+
+    match /institutions/{instId}/simulados/{simuladoId} {
+      allow get: if isValidId(instId) && isValidId(simuladoId) && isInstMember(instId)
+        && (
+          existing().studentUid == request.auth.uid
+          || (isInstStaff(instId)
+            && get(/databases/$(database)/documents/institutions/$(instId)/members/$(existing().studentUid)).data.restrictSimuladoScores == false)
+        );
+      allow list: if isInstMember(instId)
+        && (
+          existing().studentUid == request.auth.uid
+          || (isInstStaff(instId)
+            && get(/databases/$(database)/documents/institutions/$(instId)/members/$(existing().studentUid)).data.restrictSimuladoScores == false)
+        );
+      allow create: if isValidId(instId) && isValidId(simuladoId) && isInstMember(instId)
+        && isValidInstGrade(incoming())
+        && incoming().id == simuladoId
+        && incoming().institutionId == instId
+        && incoming().authorUid == request.auth.uid
+        && (isInstStaff(instId) || incoming().studentUid == request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(instId) && isValidId(simuladoId) && isInstMember(instId)
+        && (isInstStaff(instId) || existing().studentUid == request.auth.uid)
+        && isValidInstGrade(incoming())
+        && incoming().id == existing().id
+        && incoming().institutionId == existing().institutionId
+        && incoming().studentUid == existing().studentUid
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'score', 'maxScore', 'notes', 'updatedAt']);
+      allow delete: if isValidId(instId) && isValidId(simuladoId)
+        && (isInstStaff(instId) || existing().studentUid == request.auth.uid);
+    }
+
+    match /institutions/{instId}/forumPosts/{postId} {
+      allow get: if isValidId(instId) && isValidId(postId) && isInstMember(instId);
+      allow list: if isInstMember(instId);
+      allow create: if isValidId(instId) && isValidId(postId) && isInstMember(instId)
+        && isValidForumPost(incoming())
+        && incoming().id == postId
+        && incoming().institutionId == instId
+        && incoming().authorUid == request.auth.uid
+        && incoming().authorRole == instMemberRole(instId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(instId) && isValidId(postId) && isInstMember(instId)
+        && (isInstStaff(instId) || existing().authorUid == request.auth.uid)
+        && isValidForumPost(incoming())
+        && incoming().id == existing().id
+        && incoming().institutionId == existing().institutionId
+        && incoming().authorUid == existing().authorUid
+        && incoming().authorRole == existing().authorRole
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'title', 'body', 'updatedAt']);
+      allow delete: if isValidId(instId) && isValidId(postId)
+        && (isInstStaff(instId) || existing().authorUid == request.auth.uid);
+
+      match /replies/{replyId} {
+        allow get: if isValidId(instId) && isValidId(postId) && isValidId(replyId) && isInstMember(instId);
+        allow list: if isInstMember(instId);
+        allow create: if isValidId(instId) && isValidId(postId) && isValidId(replyId) && isInstMember(instId)
+          && isValidForumReply(incoming())
+          && incoming().id == replyId
+          && incoming().institutionId == instId
+          && incoming().postId == postId
+          && incoming().authorUid == request.auth.uid
+          && incoming().authorRole == instMemberRole(instId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(instId) && isValidId(postId) && isValidId(replyId)
+          && (isInstStaff(instId) || existing().authorUid == request.auth.uid);
+      }
+    }
+  }
+}
